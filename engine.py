@@ -7,7 +7,22 @@ sys.stdout.reconfigure(encoding="utf-8")
 ALERT_TEMP = 4
 STAGE_WEIGHT = {"flowering": 1.0, "pod": 0.9, "pre_flowering": 0.8,
                 "vegetative": 0.5, "mature": 0.2}
-CROP_HI = {"Mustard": "सरसों", "Gram": "चना", "Potato": "आलू"}
+CROP_HI = {"Mustard": "सरसों", "Gram": "चना"}
+
+ALIASES = {"sarson": "mustard", "rapeseed": "mustard", "rai": "mustard", "सरसों": "mustard",
+           "chana": "gram", "chickpea": "gram", "चना": "gram",
+           "gehun": "wheat", "गेहूं": "wheat", "jau": "barley", "जौ": "barley"}
+
+def check_crop(name):
+    n = ALIASES.get(name.strip().lower(), name.strip().lower())
+    if n in ("mustard", "gram"):
+        return {"status": "sensitive",
+                "text": f"{n.title()}: grown in Churu and named as frost-sensitive in IMD guidance. FrostFirst can rank it."}
+    if n in ("wheat", "barley"):
+        return {"status": "grown_not_listed",
+                "text": f"{n.title()}: grown in Churu, but the frost advice we used does not name it. This does not prove it is safe. Ask your local agriculture officer."}
+    return {"status": "unknown",
+            "text": "We cannot confirm this crop. Ask your local KVK or agriculture officer. FrostFirst cannot rank it."}
 
 
 def plan(fields, night, capacity_hours):

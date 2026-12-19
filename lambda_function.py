@@ -1,6 +1,7 @@
+from datetime import timedelta, datetime, timezone
 import traceback
 import os, json, base64, urllib.request, urllib.parse, boto3
-from engine import plan, build_message, STAGE_WEIGHT, CROP_HI
+from engine import plan, build_message, STAGE_WEIGHT, CROP_HI, check_crop
 import re
 
 ses = boto3.client("ses")
@@ -46,14 +47,38 @@ def send_email(msg):
     )
 
 def send_sms(msg):
-    sid, token = os.environ["TWILIO_SID"], os.environ["TWILIO_TOKEN"]
-    url = f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json"
-    data = urllib.parse.urlencode({"To": os.environ["TO_PHONE"],
-                                   "From": os.environ["TWILIO_FROM"],
-                                   "Body": msg}).encode()
-    req = urllib.request.Request(url, data=data)
-    req.add_header("Authorization", "Basic " + base64.b64encode(f"{sid}:{token}".encode()).decode())
+    key = os.environ["f2s_key"]
+    number = os.environ["f2s_number"]  # 10 digits, no +91
+    body = {"route": "q", "message": msg, "numbers": number}
+    req = urllib.request.Request(
+        "https://www.fast2sms.com/dev/bulkV2",
+        data=json.dumps(body).encode(),
+        headers={"authorization": key, "Content-Type": "application/json"},
+    )
     urllib.request.urlopen(req, timeout=10)
+
+# def send_sms(msg):
+#     sid, token = os.environ["TWILIO_SID"], os.environ["TWILIO_TOKEN"]
+#     url = f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json"
+#     data = urllib.parse.urlencode({"To": os.environ["TO_PHONE"],
+#                                    "From": os.environ["TWILIO_FROM"],
+#                                    "Body": msg}).encode()
+#     req = urllib.request.Request(url, data=data)
+#     req.add_header("Authorization", "Basic " + base64.b64encode(f"{sid}:{token}".encode()).decode())
+#     urllib.request.urlopen(req, timeout=10)
+
+def live_night():
+    url = ("https://api.open-meteo.com/v1/forecast?latitude=28.30&longitude=74.96"
+           "&hourly=temperature_2m&timezone=Asia%2FKolkata&forecast_days=2")
+    with urllib.request.urlopen(url, timeout=10) as r:
+        d = json.load(r)
+    ist = timezone(timedelta(hours=5, minutes=30))
+    today = datetime.now(ist).date()
+    start = f"{today}T21:00"
+    end = f"{today + timedelta(days=1)}T08:00"
+    return [{"time": t, "temp": v}
+            for t, v in zip(d["hourly"]["time"], d["hourly"]["temperature_2m"])
+            if start <= t <= end and v is not None]
 
 def handle(event, context):
     scheduled = event.get("source") == "aws.events" and "body" not in event
@@ -63,30 +88,49 @@ def handle(event, context):
         event = {"dry_run": False, "channel": "both", "lang": "hi", "capacity": 8}
     elif event.get("key") != os.environ.get("ADMIN_KEY"):
         event["dry_run"] = True
+    if event.get("action") == "check_crop":
+        return check_crop(str(event.get("crop", ""))[:40])
     fid = event.get("farm_id", "demo")
-    
+
     farm_id = fid if isinstance(fid, str) and re.fullmatch(r"[A-Za-z0-9_-]{4,40}", fid) else "demo"
+
     if event.get("action") == "save_fields":
         if not valid(event.get("fields")):
             return {"error": "invalid fields"}
         table.put_item(Item={"farm_id": farm_id, "fields_json": json.dumps(event["fields"])})
         return {"saved": len(event["fields"])}
+    
     night = json.load(open(os.path.join(os.path.dirname(__file__), "night.json")))
+
+    source = "saved replay"
+    if event.get("mode") == "live":
+        try:
+            night = live_night()
+            source = "live forecast"
+        except Exception:
+            return {"error": "live forecast unavailable"}
+        if not night:
+            return {"error": "live forecast unavailable"}
+        
     capacity = event.get("capacity", 8)
+
     if not isinstance(capacity, int) or not 1 <= capacity <= 24:
         return {"error": "invalid capacity"}
     fields = event.get("fields") or load_fields(farm_id)
     if not valid(fields):
         return {"error": "invalid fields"}
+    
     result = plan(fields, night, capacity)
     msg = build_message(result, event.get("lang", "hi"))
     sent = {}
+
     if result["alert"] and not event.get("dry_run", True):
         channel = event.get("channel", "both")
         if channel in ("email", "both"):
             send_email(msg); sent["email"] = "sent"
         if channel in ("sms", "both"):
             send_sms(msg); sent["sms"] = "sent"
+
     return {
         "alert": result["alert"],
         "message": msg,
@@ -94,6 +138,8 @@ def handle(event, context):
         "skipped": [f["name"] for f in result.get("skipped", [])],
         "sent": sent,
         "capacity_used": capacity,
+        "source": source,
+        "lowest": result["lowest"],
     }
 
 def lambda_handler(event, context):
