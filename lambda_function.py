@@ -1,7 +1,7 @@
 from datetime import timedelta, datetime, timezone
 import traceback
 import os, json, base64, urllib.request, urllib.parse, boto3
-from engine import plan, build_message, STAGE_WEIGHT, CROP_HI, check_crop
+from engine import plan, build_message, STAGE_WEIGHT, CROP_HI, check_crop, ALERT_TEMP
 import re
 
 ses = boto3.client("ses")
@@ -131,6 +131,13 @@ def handle(event, context):
         if channel in ("sms", "both"):
             send_sms(msg); sent["sms"] = "sent"
 
+        details = [dict(name=f["name"], crop=f["crop"], stage=f["stage"], hours=f["hours"],
+                    risk=f["risk"], protected=True) for f in result.get("protect", [])]
+    details += [dict(name=f["name"], crop=f["crop"], stage=f["stage"], hours=f["hours"],
+                     risk=f["risk"], protected=False) for f in result.get("skipped", [])]
+    cold = [h for h in night if h["temp"] <= ALERT_TEMP]
+    low = min(night, key=lambda h: h["temp"])
+
     return {
         "alert": result["alert"],
         "message": msg,
@@ -140,6 +147,10 @@ def handle(event, context):
         "capacity_used": capacity,
         "source": source,
         "lowest": result["lowest"],
+        "details": sorted(details, key=lambda d: d["name"]),
+        "cold_from": cold[0]["time"][11:16] if cold else None,
+        "cold_to": cold[-1]["time"][11:16] if cold else None,
+        "lowest_at": low["time"][11:16],
     }
 
 def lambda_handler(event, context):
