@@ -25,8 +25,13 @@ Page -> Lambda URL -> engine (rank fields) -> email (SES) + SMS (Twilio)
 EventBridge -> Lambda -> same path
 
 ## Sources
-- Evening light irrigation, and sulphuric acid or thiourea sprays for mustard, gram and rajmah: IMD cold wave and ground frost guide for agriculture
-- Weather: Open-Meteo archive
+- IMD, cold wave and ground frost guide for agriculture (irrigation, sulphur and thiourea advice): https://mausamaudit.imd.gov.in/raipur/docs/coldwave.pdf
+- ICAR-CRIDA agromet bulletin (thiourea for mustard, potato, gram): https://icar-crida.res.in/WDU/archives/NAAS%20Bulletin-13-January-2023.pdf
+- IMD press release (cold wave impact on rabi crops): https://internal.imd.gov.in/press_release/20211230_pr_1405.pdf
+- Churu district profile, Rajasthan (rabi crops): https://foundation.rajasthan.gov.in/rf/pdf/Churu.pdf
+- Churu industrial profile 2017-18 (barley listed): https://environment.rajasthan.gov.in/content/dam/industries/CI/pdf/2017-2018/IPS%20Churu.pdf
+- Churu district farm plan (ICAR KVK contingency plan): https://kvk.icar.gov.in/Contigencyplan/
+- Weather data: Open-Meteo, https://open-meteo.com
 
 ## What works today
 - Ranks fields to protect under a labour-hour limit, in English and Hindi
@@ -40,6 +45,7 @@ EventBridge -> Lambda -> same path
 - **SMS:** sent through Twilio, not AWS SNS. [Account setup was email only / exact SNS message.] Twilio trial reaches only a few verified numbers, so registering farmers' own numbers is next. SMS needs only mobile signal in principle, but offline delivery is untested.
 - **Scheduled run:** uses the saved night and sample fields. Live forecasts and real farm data in the scheduled run are next.
 - **Security:** the operator key is a hackathon shortcut, and real use needs sign-in and tighter IAM and CORS settings. The installed app is a web page and needs internet to plan.
+  
 ## AI tools used
 Claude was used for planning, code and debugging help.
 
@@ -76,7 +82,8 @@ flowchart LR
 - Real alerts need an operator key kept in a Lambda environment variable.
 
 ## Credits and licences
-- Weather: Open-Meteo (check their terms and credit them as they require)
-- Crop and cold-wave advice: IMD and ICAR bulletins and the Churu district profile (linked above)
+- Weather: Open-Meteo (check their terms and credit them as they require).
+- Crop and cold-wave advice: IMD and ICAR bulletins and the Churu district profile (see Sources).
 - Libraries: boto3 (AWS). SMS via Twilio's HTTP API.
-- Code: written by the team with AI assistance (see AI tools). Licence: MIT.
+- Code: written with AI assistance (see AI tools).
+- Licence: MIT.
