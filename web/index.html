@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14323f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
 <title>FrostFirst</title>
 <style>
 :root{--ink:#14323f;--frost:#eef4f6;--card:#fff;--mustard:#e3a400;--alert:#b3402a;--safe:#2f7d4f;--line:#c5d3da;--muted:#4d6672}
@@ -66,6 +68,8 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:700}
 
   <div id="result" class="result" role="status"></div>
 
+  <div id="tonight" class="card" style="display:none"><h2 data-i="tonight"></h2><ul id="tonightlist"></ul></div>
+
   <div class="card">
     <h2 data-i="fields"></h2>
     <div id="rows"></div>
@@ -92,13 +96,14 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:700}
   </div>
 
   <div class="card">
-    <details>
-      <summary data-i="admin"></summary>
+    <p class="note" data-i="demonote"></p>
+    <button id="opbtn" class="sec" data-i="op"></button>
+    <div id="opwrap" style="display:none">
       <label for="key" data-i="key"></label>
       <input id="key" type="password" autocomplete="off">
       <button id="send" class="sec" data-i="send"></button>
       <div id="sendout" class="note"></div>
-    </details>
+    </div>
   </div>
 </main>
 
@@ -125,7 +130,9 @@ const T = {
     field: "Field", crop: "Crop", stage: "Stage", value: "Crop value (₹)", hrs: "Hours to protect", remove: "Remove",
     sms: "Alert message", smsnote: "What the farmer receives (Hindi SMS)",
     check: "Check a crop", pick: "Pick a crop",
-    about: "About frost in Churu", admin: "Admin: send a real alert", key: "Admin key", send: "Send email + SMS",
+    about: "About frost in Churu", op: "Operator: send a real alert (demo)", key: "Operator key", send: "Send email + SMS",
+    tonight: "What to do tonight", demonote: "Demo: alerts go to a few verified test numbers (Twilio trial). Registering farmers' own numbers and operator sign-in are future work.",
+    tonightItems: ["Protect the fields in the order shown above.", "Give light, frequent irrigation or sprinkler water in the evening (IMD advice).", "Ask your local agriculture officer or KVK about sprays and the right amounts."],
     first: "Protect first:", noHours: "Not enough hours for:", none: "none", noAlert: "No cold alert tonight.",
     src: {"saved replay": "Replay of a past night", "live forecast": "Live forecast"}, low: "Lowest", planning: "Planning…",
     saved: n => "Saved " + n + " fields.", saveFail: "Could not save. Check the boxes.",
@@ -152,7 +159,9 @@ const T = {
     field: "खेत", crop: "फसल", stage: "अवस्था", value: "फसल की कीमत (₹)", hrs: "बचाने में लगने वाले घंटे", remove: "हटाएं",
     sms: "अलर्ट संदेश", smsnote: "किसान को यही संदेश मिलेगा (हिंदी SMS)",
     check: "फसल जाँचें", pick: "फसल चुनें",
-    about: "चूरू में पाले के बारे में", admin: "एडमिन: असली अलर्ट भेजें", key: "एडमिन कुंजी", send: "ईमेल + SMS भेजें",
+    about: "चूरू में पाले के बारे में", op: "ऑपरेटर: असली अलर्ट भेजें (डेमो)", key: "ऑपरेटर कुंजी", send: "ईमेल + SMS भेजें",
+    tonight: "आज रात क्या करें", demonote: "डेमो: अलर्ट कुछ सत्यापित टेस्ट नंबरों पर जाते हैं (Twilio ट्रायल)। किसानों के अपने नंबर जोड़ना और ऑपरेटर साइन-इन आगे का काम है।",
+    tonightItems: ["ऊपर दिए क्रम में खेत बचाएं।", "शाम को हल्की और बार-बार सिंचाई या फव्वारा दें (IMD की सलाह)।", "छिड़काव और सही मात्रा के लिए अपने कृषि अधिकारी या KVK से पूछें।"],
     first: "सबसे पहले बचाएं:", noHours: "इनके लिए घंटे कम हैं:", none: "कोई नहीं", noAlert: "आज रात ठंड का अलर्ट नहीं है।",
     src: {"saved replay": "पिछली रात का पुनः प्रदर्शन", "live forecast": "लाइव पूर्वानुमान"}, low: "सबसे कम तापमान", planning: "योजना बन रही है…",
     saved: n => n + " खेत सहेजे गए।", saveFail: "सहेज नहीं सके। खानों की जाँच करें।",
@@ -240,7 +249,14 @@ function renderAbout() {
   t("abouts").forEach(x => { const li = document.createElement("li"); li.textContent = x; ul.appendChild(li); });
 }
 
+function renderTonight() {
+  const ul = $("tonightlist"); ul.textContent = "";
+  t("tonightItems").forEach(x => { const li = document.createElement("li"); li.textContent = x; ul.appendChild(li); });
+  $("tonight").style.display = last && last.alert ? "block" : "none";
+}
+
 function showResult() {
+  renderTonight();
   const el = $("result");
   if (!last) { el.className = "result"; return; }
   if (last.err) { el.className = "result err"; el.textContent = last.err; return; }
@@ -285,6 +301,7 @@ $("m-replay").onclick = () => { mode = "replay"; $("m-replay").className = "on";
 $("m-live").onclick = () => { mode = "live"; $("m-live").className = "on"; $("m-replay").className = ""; };
 $("add").onclick = () => { if (fields.length < 10) { fields.push({crop: "Mustard", stage: "vegetative", value: 50000, hours: 3}); renderFields(); } };
 $("cropq").onchange = showCheck;
+$("opbtn").onclick = () => { const w = $("opwrap"); w.style.display = w.style.display === "none" ? "block" : "none"; };
 
 $("save").onclick = async () => {
   const p = payload();
@@ -319,6 +336,7 @@ $("send").onclick = async () => {
 };
 
 applyLang();
+if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(() => {}); }
 </script>
 </body>
 </html>
