@@ -46,26 +46,26 @@ def send_email(msg):
                  "Body": {"Text": {"Data": msg, "Charset": "UTF-8"}}},
     )
 
-def send_sms(msg):
-    key = os.environ["f2s_key"]
-    number = os.environ["f2s_number"]  # 10 digits, no +91
-    body = {"route": "q", "message": msg, "numbers": number}
-    req = urllib.request.Request(
-        "https://www.fast2sms.com/dev/bulkV2",
-        data=json.dumps(body).encode(),
-        headers={"authorization": key, "Content-Type": "application/json"},
-    )
-    urllib.request.urlopen(req, timeout=10)
-
 # def send_sms(msg):
-#     sid, token = os.environ["TWILIO_SID"], os.environ["TWILIO_TOKEN"]
-#     url = f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json"
-#     data = urllib.parse.urlencode({"To": os.environ["TO_PHONE"],
-#                                    "From": os.environ["TWILIO_FROM"],
-#                                    "Body": msg}).encode()
-#     req = urllib.request.Request(url, data=data)
-#     req.add_header("Authorization", "Basic " + base64.b64encode(f"{sid}:{token}".encode()).decode())
+#     key = os.environ["f2s_key"]
+#     number = os.environ["f2s_number"]  # 10 digits, no +91
+#     body = {"route": "q", "message": msg, "numbers": number}
+#     req = urllib.request.Request(
+#         "https://www.fast2sms.com/dev/bulkV2",
+#         data=json.dumps(body).encode(),
+#         headers={"authorization": key, "Content-Type": "application/json"},
+#     )
 #     urllib.request.urlopen(req, timeout=10)
+
+def send_sms(msg):
+    sid, token = os.environ["TWILIO_SID"], os.environ["TWILIO_TOKEN"]
+    url = f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json"
+    data = urllib.parse.urlencode({"To": os.environ["TO_PHONE"],
+                                   "From": os.environ["TWILIO_FROM"],
+                                   "Body": msg}).encode()
+    req = urllib.request.Request(url, data=data)
+    req.add_header("Authorization", "Basic " + base64.b64encode(f"{sid}:{token}".encode()).decode())
+    urllib.request.urlopen(req, timeout=10)
 
 def live_night():
     url = ("https://api.open-meteo.com/v1/forecast?latitude=28.30&longitude=74.96"
