@@ -28,15 +28,18 @@ EventBridge -> Lambda -> same path
 - Evening light irrigation, and sulphuric acid or thiourea sprays for mustard, gram and rajmah: IMD cold wave and ground frost guide for agriculture
 - Weather: Open-Meteo archive
 
-## Limits (please read)
-- Fields, values and hours are sample data
-- Crop stage weights and the 4C alert level are our own assumptions, not crop science limits
-- The demo replays a saved past night. Real use would need a live forecast (future work).
-- Weather data is reconstructed for the area, not a farm sensor
-- Alerts contain no chemical doses. Farmers should follow local agriculture officer advice.
-- Not tested with real farmers
-- [Offline SMS: write only what you tested. Otherwise "Offline delivery: future work"]
+## What works today
+- Ranks fields to protect under a labour-hour limit, in English and Hindi
+- Replay of a real cold night (Churu, 11–12 Jan 2026) and a live forecast mode
+- Email (SES) and SMS (Twilio) alerts, a scheduled run (EventBridge), saved fields (DynamoDB)
+- Mobile-friendly page, installable on a phone
 
+## Scope and next steps
+- **Prototype data:** fields, values and hours are samples. Stage weights and the 4°C alert level are our assumptions, not crop science limits. Weather is reconstructed area data, not a farm sensor. Not tested with real farmers, and the Hindi text is not yet reviewed by a native speaker.
+- **Crops:** mustard and gram only (grown in Churu, named frost-sensitive in IMD guidance). No Churu-specific frost research found. Alerts contain no chemical doses, so farmers should follow their local agriculture officer.
+- **SMS:** sent through Twilio, not AWS SNS. [Account setup was email only / exact SNS message.] Twilio trial reaches only a few verified numbers, so registering farmers' own numbers is next. SMS needs only mobile signal in principle, but offline delivery is untested.
+- **Scheduled run:** uses the saved night and sample fields. Live forecasts and real farm data in the scheduled run are next.
+- **Security:** the operator key is a hackathon shortcut, and real use needs sign-in and tighter IAM and CORS settings. The installed app is a web page and needs internet to plan.
 ## AI tools used
 Claude was used for planning, code and debugging help. [Add any others.]
 
@@ -51,8 +54,6 @@ Not yet tested with real farmers.
 Future work: register each farmer's phone number, and fetch live forecasts for the nightly run.
 
 Demo note: alerts go to a few verified test numbers (Twilio trial). Registering farmers' own numbers, and sign-in for operators, are future work.
-
-Offline delivery: SMS is designed to need only mobile signal, not internet. We did not test this, so it is future work.
 
 ## Architecture
 
