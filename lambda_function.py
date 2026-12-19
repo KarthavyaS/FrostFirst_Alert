@@ -56,11 +56,15 @@ def send_sms(msg):
     urllib.request.urlopen(req, timeout=10)
 
 def handle(event, context):
+    scheduled = event.get("source") == "aws.events" and "body" not in event
     if event.get("body"):
         event = json.loads(event["body"])
-    if event.get("key") != os.environ.get("ADMIN_KEY"):
+    if scheduled:
+        event = {"dry_run": False, "channel": "both", "lang": "hi", "capacity": 8}
+    elif event.get("key") != os.environ.get("ADMIN_KEY"):
         event["dry_run"] = True
-        fid = event.get("farm_id", "demo")
+    fid = event.get("farm_id", "demo")
+    
     farm_id = fid if isinstance(fid, str) and re.fullmatch(r"[A-Za-z0-9_-]{4,40}", fid) else "demo"
     if event.get("action") == "save_fields":
         if not valid(event.get("fields")):
