@@ -41,7 +41,7 @@ EventBridge -> Lambda -> same path
 - **Scheduled run:** uses the saved night and sample fields. Live forecasts and real farm data in the scheduled run are next.
 - **Security:** the operator key is a hackathon shortcut, and real use needs sign-in and tighter IAM and CORS settings. The installed app is a web page and needs internet to plan.
 ## AI tools used
-Claude was used for planning, code and debugging help. [Add any others.]
+Claude was used for planning, code and debugging help.
 
 ## Run locally
 `py engine.py` (uses night.json)
@@ -74,3 +74,9 @@ flowchart LR
 - **Replay mode** uses `night.json` (past weather, fetched once from Open-Meteo's archive).
 - **Live mode** asks Open-Meteo's forecast for tonight's temperatures in the Churu area.
 - Real alerts need an operator key kept in a Lambda environment variable.
+
+## Credits and licences
+- Weather: Open-Meteo (check their terms and credit them as they require)
+- Crop and cold-wave advice: IMD and ICAR bulletins and the Churu district profile (linked above)
+- Libraries: boto3 (AWS). SMS via Twilio's HTTP API.
+- Code: written by the team with AI assistance (see AI tools). Licence: MIT.
