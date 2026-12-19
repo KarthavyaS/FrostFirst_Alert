@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FrostFirst</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:720px;margin:0 auto;padding:16px;background:#f4f8fb;color:#12303f}
+h1{margin:0 0 4px}.note{font-size:13px;color:#456}
+.card{background:#fff;border-radius:12px;padding:14px;margin:12px 0;box-shadow:0 1px 3px #0002}
+.row{display:grid;grid-template-columns:1.1fr 1.1fr 1.4fr 1fr .7fr auto;gap:6px;margin-bottom:6px}
+input,select,button{font:inherit;padding:6px;border:1px solid #9ab;border-radius:6px;min-width:0}
+button{background:#0b6e99;color:#fff;border:0;cursor:pointer}
+button.x{background:#b33}
+.phone{background:#222;color:#fff;border-radius:16px;padding:14px;max-width:320px}
+.bubble{background:#3a3a3c;border-radius:12px;padding:10px;margin-top:8px;font-size:16px}
+.tag{font-size:12px;color:#bbb}
+@media(max-width:600px){.row{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<h1>FrostFirst</h1>
+<div class="note">Replay of the night of 11–12 Jan 2026, Churu area, using reconstructed past weather. Fields below are sample data.</div>
+
+<div class="card">
+  <b>Your fields</b>
+  <div id="rows"></div>
+  <button id="add">+ Add field</button>
+  <button id="save">Save fields</button>
+</div>
+
+<div class="card">
+  Hours of labour tonight: <input id="cap" type="number" min="1" max="24" value="8" style="width:70px">
+  <button id="plan">Plan tonight</button>
+  <div id="out" style="margin-top:10px"></div>
+</div>
+
+<div class="card">
+  <b>SMS preview</b> <span class="tag">(preview only, not sent)</span>
+  <div class="phone"><div class="tag">FrostFirst</div><div class="bubble" id="sms">Press "Plan tonight"</div></div>
+</div>
+
+<div class="card">
+  <b>Admin: send a real alert</b>
+  <div><input id="key" type="password" placeholder="admin key" autocomplete="off">
+  <button id="send">Send email + SMS</button></div>
+  <div id="sendout" class="note"></div>
+</div>
+
+<script>
+const URL_ = "https://37ykcnsem4kwofi5ybgomrgxkm0xagtn.lambda-url.ap-southeast-2.on.aws/";
+const CROPS = ["Mustard", "Gram", "Potato"];
+const STAGES = ["pre_flowering", "flowering", "pod", "vegetative", "mature"];
+let farm = "farm-" + Math.random().toString(36).slice(2, 12);
+try {
+  farm = localStorage.getItem("ff_farm") || farm;
+  localStorage.setItem("ff_farm", farm);
+} catch (e) {}
+
+const $ = id => document.getElementById(id);
+const rowsEl = $("rows");
+
+function opt(sel, list, val) {
+  list.forEach(v => {
+    const o = document.createElement("option");
+    o.value = v; o.textContent = v;
+    if (v === val) o.selected = true;
+    sel.appendChild(o);
+  });
+}
+
+function addRow(f) {
+  f = f || {name: "Field " + String.fromCharCode(65 + rowsEl.children.length), crop: "Mustard", stage: "flowering", value: 50000, hours: 3};
+  const r = document.createElement("div");
+  r.className = "row";
+  const name = document.createElement("input"); name.value = f.name; name.maxLength = 20;
+  const crop = document.createElement("select"); opt(crop, CROPS, f.crop);
+  const stage = document.createElement("select"); opt(stage, STAGES, f.stage);
+  const value = document.createElement("input"); value.type = "number"; value.value = f.value; value.title = "Crop value (Rs)";
+  const hours = document.createElement("input"); hours.type = "number"; hours.value = f.hours; hours.title = "Hours to protect";
+  const del = document.createElement("button"); del.className = "x"; del.textContent = "x";
+  del.onclick = () => r.remove();
+  [name, crop, stage, value, hours, del].forEach(e => r.appendChild(e));
+  rowsEl.appendChild(r);
+}
+
+function readRows() {
+  return [...rowsEl.children].map(r => {
+    const [name, crop, stage, value, hours] = r.querySelectorAll("input,select");
+    return {name: name.value, crop: crop.value, stage: stage.value,
+            value: parseInt(value.value, 10), hours: parseInt(hours.value, 10)};
+  });
+}
+
+async function post(body) {
+  const res = await fetch(URL_, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  return res.json();
+}
+
+function show(el, text) { el.textContent = text; }
+
+[
+  {name: "Field A", crop: "Mustard", stage: "flowering", value: 90000, hours: 4},
+  {name: "Field B", crop: "Gram", stage: "pre_flowering", value: 60000, hours: 5},
+  {name: "Field C", crop: "Potato", stage: "vegetative", value: 70000, hours: 2},
+  {name: "Field D", crop: "Gram", stage: "vegetative", value: 40000, hours: 3}
+].forEach(addRow);
+
+$("add").onclick = () => addRow();
+
+$("save").onclick = async () => {
+  try {
+    const r = await post({action: "save_fields", farm_id: farm, fields: readRows()});
+    show($("out"), r.error ? "Could not save: " + r.error : "Saved " + r.saved + " fields.");
+  } catch (e) { show($("out"), "Network error."); }
+};
+
+$("plan").onclick = async () => {
+  show($("out"), "Planning...");
+  try {
+    const r = await post({capacity: parseInt($("cap").value, 10), farm_id: farm, fields: readRows()});
+    if (r.error) { show($("out"), "Error: " + r.error); return; }
+    show($("out"), r.alert
+      ? "Protect first: " + r.protect.join(", ") + ". Not enough hours for: " + (r.skipped.join(", ") || "none") + "."
+      : "No cold alert tonight.");
+    show($("sms"), r.message || "(no alert)");
+  } catch (e) { show($("out"), "Network error."); }
+};
+
+$("send").onclick = async () => {
+  show($("sendout"), "Sending...");
+  try {
+    const r = await post({capacity: parseInt($("cap").value, 10), farm_id: farm, fields: readRows(),
+                          dry_run: false, channel: "both", lang: "hi", key: $("key").value});
+    const s = Object.keys(r.sent || {});
+    show($("sendout"), s.length ? "Sent: " + s.join(" + ") : "Nothing sent (wrong or missing key).");
+  } catch (e) { show($("sendout"), "Network error."); }
+};
+</script>
+</body>
+</html>
