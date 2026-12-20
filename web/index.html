@@ -21,7 +21,7 @@ main{max-width:560px;margin:0 auto;padding:14px}
 .card{background:var(--card);border-radius:14px;padding:14px;margin:0 0 14px;border:1px solid var(--line)}
 h2{font-size:18px;margin:0 0 8px}
 label{display:block;font-size:15px;color:var(--muted);margin:8px 0 3px}
-input,select{width:100%;min-height:48px;font:inherit;font-size:17px;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+input,select,textarea{width:100%;min-height:48px;font:inherit;font-size:17px;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
 button{font:inherit;min-height:48px;border-radius:10px;border:0;padding:8px 14px;cursor:pointer}
 .primary{background:var(--ink);color:#fff;width:100%;font-size:18px;font-weight:700;margin-top:12px}
 .sec{background:#fff;border:1.5px solid var(--ink);color:var(--ink);width:100%;margin-top:8px}
@@ -43,6 +43,10 @@ button{font:inherit;min-height:48px;border-radius:10px;border:0;padding:8px 14px
 ul{padding-left:20px;margin:0}li{margin-bottom:8px;font-size:16px}
 details summary{min-height:44px;display:flex;align-items:center;font-weight:700}
 table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}tr.prot td:last-child{color:var(--safe);font-weight:700}tr.skip td:last-child{color:var(--alert)}
+.rolebtn{text-decoration:none;width:100%;text-align:left;background:#fff;border:2px solid var(--ink);margin-bottom:12px;padding:16px;display:block;min-height:76px;color:var(--ink)}.rolebtn b{display:block;font-size:20px}.rolebtn span{font-size:15px;color:var(--muted)}
+.small{width:auto;min-height:44px;margin:0;background:#fff;border:1.5px solid var(--line);color:var(--ink)}
+.rolebar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+textarea{min-height:96px;resize:vertical}
 :focus-visible{outline:3px solid var(--mustard);outline-offset:2px}
 </style>
 </head>
@@ -53,7 +57,13 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;p
     <button id="l-en" class="on">English</button><button id="l-hi">हिन्दी</button>
   </div>
 </header>
-<main>
+<main id="rolemain">
+  <h2 data-i="roleTitle" style="font-size:22px;margin-top:8px"></h2>
+  <button id="r-farmer" class="rolebtn"><b data-i="roleFarmer"></b><span data-i="roleFarmerSub"></span></button>
+  <button id="r-op" class="rolebtn"><b data-i="roleOp"></b><span data-i="roleOpSub"></span></button>
+</main>
+<main id="appmain" style="display:none">
+  <div class="rolebar"><span id="rolelabel" class="note" style="margin:0"></span><button id="switch" class="small" data-i="switch"></button></div>
   <p class="note" data-i="intro"></p>
 
   <div class="card">
@@ -101,14 +111,17 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;p
     <ul id="aboutlist"></ul>
   </div>
 
-  <div class="card">
+  <div id="opcard" class="card" style="display:none">
+    <h2 data-i="op"></h2>
     <p class="note" data-i="demonote"></p>
-    <button id="opbtn" class="sec" data-i="op"></button>
-    <div id="opwrap" style="display:none">
+    <div id="opwrap">
       <label for="key" data-i="key"></label>
       <input id="key" type="password" autocomplete="off">
+      <p class="note" data-i="numsHint"></p>
+      <button id="regbtn" class="sec" data-i="regCheck"></button>
+      <div id="regout" class="note" style="white-space:pre-line"></div>
       <button id="send" class="sec" data-i="send"></button>
-      <div id="sendout" class="note"></div>
+      <div id="sendout" class="note" style="white-space:pre-line"></div>
     </div>
   </div>
 </main>
@@ -116,7 +129,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;p
 <script>
 const URL_ = "https://37ykcnsem4kwofi5ybgomrgxkm0xagtn.lambda-url.ap-southeast-2.on.aws/";
 const $ = id => document.getElementById(id);
-let lang = "en", mode = "replay", last = null, fromSaved = null, offlineNow = false, lastMsg = "";
+let lang = "en", mode = "replay", role = null, last = null, fromSaved = null, offlineNow = false, lastMsg = "";
 
 const CROPS = {Mustard: ["Mustard", "सरसों"], Gram: ["Gram", "चना"]};
 const STAGES = {
@@ -140,6 +153,10 @@ const T = {
     tonight: "What to do tonight", why: "Why this plan", whyNote: "Risk = crop value × stage weight × cold exposure. The weights are our assumptions.",
     colField: "Field", colRisk: "Risk (₹)", colHrs: "Hours", colStatus: "Status", protectS: "Protect", skipS: "Skipped: not enough hours",
     chart: "Tonight's temperatures", chartNote: "Red bars are at or below the 4°C alert level (our assumption).",
+    roleTitle: "Who are you?", roleFarmer: "Farmer or family member", roleFarmerSub: "See the plan and the alert for your fields.",
+    roleOp: "Operator or helper", roleOpSub: "Add farmers' numbers and send real alerts. Needs the operator key.", switch: "Change role", roleF: "Farmer view", roleO: "Operator view",
+    numsHint: "Alerts go to farmers who registered on the registration page and agreed. If nobody is registered, the alert goes to the demo number. A Twilio trial reaches verified numbers only.", regCheck: "Check registered farmers", regCount: (n, m) => n + " registered (maximum " + m + ")", notAllowed: "Not allowed. Check the operator key.",
+    roleReg: "Register for alerts", roleRegSub: "Add a mobile number to get SMS alerts (separate page).",
     wa: "Share on WhatsApp", savedAt: (w, o) => (o ? "No internet. " : "") + "Saved plan from " + w + ". Press Plan tonight when you have internet for a fresh one.",
     coldline: (f, t, l, a) => "Cold hours (4°C or below): from " + f + " to " + t + ". Lowest " + l + "°C at " + a + ".", demonote: "Demo: alerts go to a few verified test numbers (Twilio trial). Registering farmers' own numbers and operator sign-in are future work.",
     tonightItems: ["Protect the fields in the order shown above.", "Give light, frequent irrigation or sprinkler water in the evening (IMD advice).", "Ask your local agriculture officer or KVK about sprays and the right amounts."],
@@ -173,6 +190,10 @@ const T = {
     tonight: "आज रात क्या करें", why: "यह योजना क्यों", whyNote: "जोखिम = फसल की कीमत × अवस्था का भार × ठंड का असर। भार हमारे अनुमान हैं।",
     colField: "खेत", colRisk: "जोखिम (₹)", colHrs: "घंटे", colStatus: "स्थिति", protectS: "बचाएं", skipS: "घंटे कम",
     chart: "आज रात का तापमान", chartNote: "लाल पट्टियाँ 4°C अलर्ट स्तर या उससे कम हैं (हमारा अनुमान)।",
+    roleTitle: "आप कौन हैं?", roleFarmer: "किसान या परिवार का सदस्य", roleFarmerSub: "अपने खेतों की योजना और अलर्ट देखें।",
+    roleOp: "ऑपरेटर या सहायक", roleOpSub: "किसानों के नंबर जोड़ें और असली अलर्ट भेजें। ऑपरेटर कुंजी चाहिए।", switch: "भूमिका बदलें", roleF: "किसान दृश्य", roleO: "ऑपरेटर दृश्य",
+    numsHint: "अलर्ट उन किसानों को जाता है जिन्होंने पंजीकरण पेज पर नंबर जोड़ा और सहमति दी। कोई पंजीकृत न हो तो अलर्ट डेमो नंबर पर जाता है। Twilio ट्रायल केवल सत्यापित नंबरों तक पहुँचता है।", regCheck: "पंजीकृत किसान देखें", regCount: (n, m) => n + " पंजीकृत (अधिकतम " + m + ")", notAllowed: "अनुमति नहीं। ऑपरेटर कुंजी जाँचें।",
+    roleReg: "अलर्ट के लिए पंजीकरण", roleRegSub: "SMS अलर्ट पाने के लिए मोबाइल नंबर जोड़ें (अलग पेज)।",
     wa: "WhatsApp पर भेजें", savedAt: (w, o) => (o ? "इंटरनेट नहीं है। " : "") + "सहेजी हुई योजना (" + w + ")। नई योजना के लिए इंटरनेट के साथ 'आज रात की योजना' दबाएं।",
     coldline: (f, t, l, a) => "ठंडे घंटे (4°C या कम): " + f + " से " + t + " तक। सबसे कम " + l + "°C, " + a + " बजे।", demonote: "डेमो: अलर्ट कुछ सत्यापित टेस्ट नंबरों पर जाते हैं (Twilio ट्रायल)। किसानों के अपने नंबर जोड़ना और ऑपरेटर साइन-इन आगे का काम है।",
     tonightItems: ["ऊपर दिए क्रम में खेत बचाएं।", "शाम को हल्की और बार-बार सिंचाई या फव्वारा दें (IMD की सलाह)।", "छिड़काव और सही मात्रा के लिए अपने कृषि अधिकारी या KVK से पूछें।"],
@@ -352,11 +373,24 @@ function showResult() {
   }
 }
 
+function renderRole() {
+  $("rolemain").style.display = role ? "none" : "block";
+  $("appmain").style.display = role ? "block" : "none";
+  $("opcard").style.display = role === "op" ? "block" : "none";
+  $("rolelabel").textContent = role === "op" ? t("roleO") : t("roleF");
+}
+function setRole(r) {
+  role = r;
+  if (!r) { $("key").value = ""; $("regout").textContent = ""; $("sendout").textContent = ""; }
+  renderRole();
+  window.scrollTo(0, 0);
+}
+
 function applyLang() {
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-i]").forEach(e => e.textContent = t(e.dataset.i));
   $("l-en").className = lang === "en" ? "on" : ""; $("l-hi").className = lang === "hi" ? "on" : "";
-  renderFields(); renderCheck(); renderAbout(); showResult();
+  renderFields(); renderCheck(); renderAbout(); showResult(); renderRole();
 }
 
 function setMsg(m) {
@@ -392,7 +426,9 @@ $("m-live").onclick = () => { mode = "live"; $("m-live").className = "on"; $("m-
 $("add").onclick = () => { if (fields.length < 10) { fields.push({crop: "Mustard", stage: "vegetative", value: 50000, hours: 3}); renderFields(); } };
 $("cropq").onchange = showCheck;
 $("wa").onclick = () => { if (lastMsg) window.open("https://wa.me/?text=" + encodeURIComponent(lastMsg + "\n— FrostFirst"), "_blank", "noopener"); };
-$("opbtn").onclick = () => { const w = $("opwrap"); w.style.display = w.style.display === "none" ? "block" : "none"; };
+$("r-farmer").onclick = () => setRole("farmer");
+$("r-op").onclick = () => { location.href = "register.html?from=operator"; };
+$("switch").onclick = () => setRole(null);
 
 $("save").onclick = async () => {
   const p = payload();
@@ -419,17 +455,31 @@ $("plan").onclick = async () => {
   showResult();
 };
 
+$("regbtn").onclick = async () => {
+  $("regout").textContent = "…";
+  try {
+    const r = await post({action: "registry", key: $("key").value});
+    if (r.error) { $("regout").textContent = t("notAllowed"); return; }
+    $("regout").textContent = t("regCount")(r.count, r.max) + (r.numbers.length ? "\n" + r.numbers.join("\n") : "");
+  } catch (e) { $("regout").textContent = t("net"); }
+};
+
 $("send").onclick = async () => {
   const p = payload();
   if (!p) { $("sendout").textContent = t("bad"); return; }
   $("sendout").textContent = t("sending");
   try {
     const r = await post(Object.assign(p, {dry_run: false, channel: "both", key: $("key").value}));
-    const s = Object.keys(r.sent || {});
-    $("sendout").textContent = s.length ? t("sent") + s.join(" + ") : t("notSent");
+    if (r.error) { $("sendout").textContent = t("bad"); return; }
+    const keys = Object.keys(r.sent || {});
+    if (!keys.length) { $("sendout").textContent = t("notSent"); return; }
+    let txt = t("sent") + keys.map(k => k === "sms" ? "sms (" + r.sent.sms + ")" : k).join(" + ");
+    (r.sms_results || []).forEach(x => { txt += "\n" + x.to + (x.ok ? " ✓" : " ✗"); });
+    $("sendout").textContent = txt;
   } catch (e) { $("sendout").textContent = t("net"); }
 };
 
+if (location.hash === "#operator") role = "op";
 const sv0 = loadLast();
 if (sv0) { last = sv0.r; fromSaved = sv0.t; setMsg(sv0.r.message); }
 applyLang();

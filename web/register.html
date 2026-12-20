@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14323f">
+<title>FrostFirst: register</title>
+<style>
+:root{--ink:#14323f;--frost:#eef4f6;--mustard:#e3a400;--alert:#b3402a;--safe:#2f7d4f;--line:#c5d3da;--muted:#4d6672}
+*{box-sizing:border-box}
+body{margin:0;background:var(--frost);color:var(--ink);font:17px/1.5 "Noto Sans Devanagari",system-ui,-apple-system,"Segoe UI",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+header{background:var(--ink);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header h1{margin:0;font-size:22px}
+.lang{display:flex;border:2px solid var(--mustard);border-radius:10px;overflow:hidden}
+.lang button{background:none;color:#fff;border:0;padding:8px 12px;font:inherit;font-size:15px;min-height:44px}
+.lang button.on{background:var(--mustard);color:var(--ink);font-weight:700}
+main{max-width:560px;margin:0 auto;padding:14px}
+.card{background:#fff;border-radius:14px;padding:14px;margin:0 0 14px;border:1px solid var(--line)}
+h2{font-size:20px;margin:0 0 8px}
+label{display:block;font-size:15px;color:var(--muted);margin:8px 0 3px}
+.phone{display:flex;gap:8px;align-items:center}.phone span{font-weight:700}
+input[type=tel]{width:100%;min-height:48px;font:inherit;font-size:18px;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px}
+.consent{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:16px;color:var(--ink)}
+.consent input{width:26px;height:26px;margin-top:2px;flex:none}
+button.go{width:100%;min-height:52px;margin-top:14px;border:0;border-radius:10px;background:var(--ink);color:#fff;font:inherit;font-size:18px;font-weight:700}
+.msg{border-radius:12px;padding:12px;margin-top:12px;display:none}
+.msg.ok{display:block;background:#e6f3ea;border:2px solid var(--safe)}
+.msg.err{display:block;background:#fff3cd;border:2px solid var(--mustard)}
+.btn{display:block;text-align:center;text-decoration:none;min-height:52px;line-height:52px;margin:0 0 14px;border-radius:10px;background:var(--mustard);color:var(--ink);font-weight:700;font-size:18px}
+.note{font-size:15px;color:var(--muted)}a{color:var(--ink)}
+:focus-visible{outline:3px solid var(--mustard);outline-offset:2px}
+</style>
+</head>
+<body>
+<header>
+  <h1>FrostFirst</h1>
+  <div class="lang" role="group" aria-label="Language"><button id="l-en" class="on">English</button><button id="l-hi">हिन्दी</button></div>
+</header>
+<main>
+  <p><a href="index.html" data-i="back"></a></p>
+  <a id="toop" class="btn" href="index.html#operator" data-i="toop" style="display:none"></a>
+  <div class="card">
+    <h2 data-i="title"></h2>
+    <p class="note" data-i="intro"></p>
+    <label for="ph" data-i="phone"></label>
+    <div class="phone"><span>+91</span><input id="ph" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="14" placeholder="9876543210"></div>
+    <label class="consent"><input id="ok" type="checkbox"><span data-i="consent"></span></label>
+    <button id="go" class="go" data-i="go"></button>
+    <div id="msg" class="msg" role="status"></div>
+  </div>
+  <div class="card"><p class="note" data-i="notes"></p></div>
+</main>
+<script>
+const URL_ = "https://37ykcnsem4kwofi5ybgomrgxkm0xagtn.lambda-url.ap-southeast-2.on.aws/";
+const $ = id => document.getElementById(id);
+let lang = "en", state = null;
+const T = {
+  en: {
+    back: "← Back to FrostFirst", title: "Register for frost alerts", intro: "Add your mobile number to get frost alerts by SMS.",
+    phone: "Mobile number (India)", consent: "I agree to get FrostFirst frost alert SMS on this number. I understand this is a hackathon demo.",
+    go: "Register", ok: "Registered. You will get an SMS when an operator sends an alert. This is a demo, so an alert is not guaranteed.",
+    e_consent: "Please tick the box to agree.", e_phone: "Enter a valid Indian mobile number.",
+    e_full: "Registrations are full for this demo.", e_net: "Network error. Try again.", e_other: "Could not register. Try again later.",
+    notes: "Your number is stored only to send alerts. To remove it, ask the operator. Demo note: a Twilio trial can send SMS only to verified numbers, so a registered number may not receive anything. Number verification by OTP is future work.",
+    toop: "Continue to the operator panel →",
+    introOp: "Operator: add a farmer's mobile number. Tick the box only if the farmer agreed.", consentOp: "The farmer agreed to get FrostFirst frost alert SMS on this number. I understand this is a hackathon demo.",
+    okOp: "Number registered. Add another, or continue to the operator panel.",
+    notesOp: "Numbers are stored only to send alerts. There is no OTP check yet (future work). To remove a number, delete it from the DynamoDB table. Demo note: a Twilio trial reaches verified numbers only."
+  },
+  hi: {
+    back: "← FrostFirst पर वापस", title: "पाला अलर्ट के लिए पंजीकरण", intro: "SMS से पाला अलर्ट पाने के लिए अपना मोबाइल नंबर जोड़ें।",
+    phone: "मोबाइल नंबर (भारत)", consent: "मैं इस नंबर पर FrostFirst के पाला अलर्ट SMS पाने के लिए सहमत हूँ। मैं समझता/समझती हूँ कि यह हैकाथॉन डेमो है।",
+    go: "पंजीकरण करें", ok: "पंजीकरण हो गया। ऑपरेटर के अलर्ट भेजने पर आपको SMS मिलेगा। यह डेमो है, इसलिए अलर्ट की गारंटी नहीं है।",
+    e_consent: "कृपया सहमति के लिए बॉक्स पर निशान लगाएं।", e_phone: "सही भारतीय मोबाइल नंबर लिखें।",
+    e_full: "इस डेमो के लिए पंजीकरण भर चुके हैं।", e_net: "नेटवर्क में दिक्कत। फिर कोशिश करें।", e_other: "पंजीकरण नहीं हो सका। बाद में कोशिश करें।",
+    notes: "आपका नंबर केवल अलर्ट भेजने के लिए सहेजा जाता है। हटवाने के लिए ऑपरेटर से कहें। डेमो नोट: Twilio ट्रायल केवल सत्यापित नंबरों पर SMS भेज सकता है, इसलिए पंजीकृत नंबर पर कुछ न भी आए। OTP से नंबर की पुष्टि आगे का काम है।",
+    toop: "ऑपरेटर पैनल पर आगे बढ़ें →",
+    introOp: "ऑपरेटर: किसान का मोबाइल नंबर जोड़ें। बॉक्स तभी चुनें जब किसान ने सहमति दी हो।", consentOp: "किसान ने इस नंबर पर FrostFirst के पाला अलर्ट SMS पाने की सहमति दी है। मैं समझता/समझती हूँ कि यह हैकाथॉन डेमो है।",
+    okOp: "नंबर पंजीकृत हो गया। दूसरा जोड़ें, या ऑपरेटर पैनल पर आगे बढ़ें।",
+    notesOp: "नंबर केवल अलर्ट भेजने के लिए सहेजे जाते हैं। अभी OTP जाँच नहीं है (आगे का काम)। नंबर हटाने के लिए DynamoDB तालिका से मिटाएं। डेमो नोट: Twilio ट्रायल केवल सत्यापित नंबरों तक पहुँचता है।"
+  }
+};
+const op = new URLSearchParams(location.search).get("from") === "operator";
+if (op) {
+  ["en", "hi"].forEach(l => { T[l].intro = T[l].introOp; T[l].consent = T[l].consentOp; T[l].ok = T[l].okOp; T[l].notes = T[l].notesOp; });
+}
+const t = k => T[lang][k];
+function show() {
+  const m = $("msg");
+  if (!state) { m.className = "msg"; m.textContent = ""; return; }
+  m.className = "msg " + (state === "ok" ? "ok" : "err"); m.textContent = t(state);
+}
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i]").forEach(e => e.textContent = t(e.dataset.i));
+  $("l-en").className = lang === "en" ? "on" : ""; $("l-hi").className = lang === "hi" ? "on" : "";
+  show();
+}
+$("l-en").onclick = () => { lang = "en"; applyLang(); };
+$("l-hi").onclick = () => { lang = "hi"; applyLang(); };
+$("go").onclick = async () => {
+  const n = $("ph").value.replace(/[\s-]/g, "").replace(/^\+91/, "");
+  if (!/^[6-9]\d{9}$/.test(n)) { state = "e_phone"; show(); return; }
+  if (!$("ok").checked) { state = "e_consent"; show(); return; }
+  $("go").disabled = true;
+  try {
+    const res = await fetch(URL_, {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({action: "register", phone: n, consent: true, lang: lang})});
+    const r = await res.json();
+    state = r.registered ? "ok" : r.error === "registry full" ? "e_full" : r.error === "invalid phone" ? "e_phone"
+          : r.error === "consent required" ? "e_consent" : "e_other";
+    if (r.registered) { $("ph").value = ""; $("ok").checked = false; }
+  } catch (e) { state = "e_net"; }
+  $("go").disabled = false; show();
+};
+$("toop").style.display = op ? "block" : "none";
+applyLang();
+</script>
+</body>
+</html>
