@@ -3,8 +3,8 @@
 **On a cold night, which field should a small farmer protect first?** FrostFirst answers that in Hindi or English and sends the alert by email and SMS.
 
 - **Live demo:** [https://site-h4okl3.amplify.app](https://frostfirst.amplify.app/)
-- **Demo video:** [add YouTube link]
-- **Android install (optional):** [https://github.com/KarthavyaS/FrostFirst_Alert/releases/tag/v1.0]
+- **Demo video:** https://youtu.be/bOyv4HF_8cA?si=1dUlOowbkaczqyc_
+- **Android install (optional):** https://github.com/KarthavyaS/FrostFirst_Alert/releases/tag/v1.0
 
 ## The problem
 Rabi crops such as mustard and gram can be damaged on cold nights, and IMD cold wave guidance names both as frost-sensitive. A small farmer usually has limited labour and water. Example: a farmer has 4 fields that together need 14 hours of work to protect, but only 8 hours tonight. Which fields come first?
