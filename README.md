@@ -2,7 +2,7 @@
 
 **On a cold night, which field should a small farmer protect first?** FrostFirst answers that in Hindi or English and sends the alert by email and SMS.
 
-- **Live demo:** https://site-h4okl3.amplify.app
+- **Live demo:** [https://site-h4okl3.amplify.app](https://frostfirst.amplify.app/)
 - **Demo video:** [add YouTube link]
 - **Android install (optional):** [add GitHub Releases link, or "open the live demo in Chrome, then Install app"]
 
@@ -123,7 +123,7 @@ The prototype uses a shared operator key stored in a Lambda environment variable
 - Weather data: Open-Meteo, https://open-meteo.com
 
 ## AI tools used
-Claude (planning, code, debugging and writing help). ChatGPT (an early build roadmap, which we revised). [Add any other tool you used.]
+Claude (planning, code, debugging and writing help).
 
 ## Credits and licence
 - Weather data from Open-Meteo (follow their terms of use). SMS through Twilio's HTTP API. AWS SDK for Python (boto3).
