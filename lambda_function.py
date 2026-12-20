@@ -131,7 +131,7 @@ def handle(event, context):
         if channel in ("sms", "both"):
             send_sms(msg); sent["sms"] = "sent"
 
-        details = [dict(name=f["name"], crop=f["crop"], stage=f["stage"], hours=f["hours"],
+    details = [dict(name=f["name"], crop=f["crop"], stage=f["stage"], hours=f["hours"],
                     risk=f["risk"], protected=True) for f in result.get("protect", [])]
     details += [dict(name=f["name"], crop=f["crop"], stage=f["stage"], hours=f["hours"],
                      risk=f["risk"], protected=False) for f in result.get("skipped", [])]
@@ -151,6 +151,8 @@ def handle(event, context):
         "cold_from": cold[0]["time"][11:16] if cold else None,
         "cold_to": cold[-1]["time"][11:16] if cold else None,
         "lowest_at": low["time"][11:16],
+        "temps": [[h["time"][11:16], h["temp"]] for h in night],
+        "alert_temp": ALERT_TEMP,
     }
 
 def lambda_handler(event, context):

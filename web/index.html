@@ -42,6 +42,7 @@ button{font:inherit;min-height:48px;border-radius:10px;border:0;padding:8px 14px
 .tag{font-size:14px;color:#c9d3d8}
 ul{padding-left:20px;margin:0}li{margin-bottom:8px;font-size:16px}
 details summary{min-height:44px;display:flex;align-items:center;font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}tr.prot td:last-child{color:var(--safe);font-weight:700}tr.skip td:last-child{color:var(--alert)}
 :focus-visible{outline:3px solid var(--mustard);outline-offset:2px}
 </style>
 </head>
@@ -68,6 +69,10 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:700}
 
   <div id="result" class="result" role="status"></div>
 
+  <div id="chartcard" class="card" style="display:none"><h2 data-i="chart"></h2><div id="chartbox"></div><p class="note" style="margin-top:6px" data-i="chartNote"></p></div>
+
+  <div id="why" class="card" style="display:none"><h2 data-i="why"></h2><div id="coldline" class="note"></div><div style="overflow-x:auto"><table id="whytable"></table></div><p class="note" style="margin-top:8px" data-i="whyNote"></p></div>
+
   <div id="tonight" class="card" style="display:none"><h2 data-i="tonight"></h2><ul id="tonightlist"></ul></div>
 
   <div class="card">
@@ -81,6 +86,7 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:700}
   <div class="card">
     <h2 data-i="sms"></h2>
     <div class="phone"><div class="tag" data-i="smsnote"></div><div class="bubble" id="sms">—</div></div>
+    <button id="wa" class="sec" style="display:none" data-i="wa"></button>
   </div>
 
   <div class="card">
@@ -110,7 +116,7 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:700}
 <script>
 const URL_ = "https://37ykcnsem4kwofi5ybgomrgxkm0xagtn.lambda-url.ap-southeast-2.on.aws/";
 const $ = id => document.getElementById(id);
-let lang = "en", mode = "replay", last = null;
+let lang = "en", mode = "replay", last = null, fromSaved = null, offlineNow = false, lastMsg = "";
 
 const CROPS = {Mustard: ["Mustard", "सरसों"], Gram: ["Gram", "चना"]};
 const STAGES = {
@@ -131,7 +137,11 @@ const T = {
     sms: "Alert message", smsnote: "What the farmer receives (Hindi SMS)",
     check: "Check a crop", pick: "Pick a crop",
     about: "About frost in Churu", op: "Operator: send a real alert (demo)", key: "Operator key", send: "Send email + SMS",
-    tonight: "What to do tonight", demonote: "Demo: alerts go to a few verified test numbers (Twilio trial). Registering farmers' own numbers and operator sign-in are future work.",
+    tonight: "What to do tonight", why: "Why this plan", whyNote: "Risk = crop value × stage weight × cold exposure. The weights are our assumptions.",
+    colField: "Field", colRisk: "Risk (₹)", colHrs: "Hours", colStatus: "Status", protectS: "Protect", skipS: "Skipped: not enough hours",
+    chart: "Tonight's temperatures", chartNote: "Red bars are at or below the 4°C alert level (our assumption).",
+    wa: "Share on WhatsApp", savedAt: (w, o) => (o ? "No internet. " : "") + "Saved plan from " + w + ". Press Plan tonight when you have internet for a fresh one.",
+    coldline: (f, t, l, a) => "Cold hours (4°C or below): from " + f + " to " + t + ". Lowest " + l + "°C at " + a + ".", demonote: "Demo: alerts go to a few verified test numbers (Twilio trial). Registering farmers' own numbers and operator sign-in are future work.",
     tonightItems: ["Protect the fields in the order shown above.", "Give light, frequent irrigation or sprinkler water in the evening (IMD advice).", "Ask your local agriculture officer or KVK about sprays and the right amounts."],
     first: "Protect first:", noHours: "Not enough hours for:", none: "none", noAlert: "No cold alert tonight.",
     src: {"saved replay": "Replay of a past night", "live forecast": "Live forecast"}, low: "Lowest", planning: "Planning…",
@@ -160,7 +170,11 @@ const T = {
     sms: "अलर्ट संदेश", smsnote: "किसान को यही संदेश मिलेगा (हिंदी SMS)",
     check: "फसल जाँचें", pick: "फसल चुनें",
     about: "चूरू में पाले के बारे में", op: "ऑपरेटर: असली अलर्ट भेजें (डेमो)", key: "ऑपरेटर कुंजी", send: "ईमेल + SMS भेजें",
-    tonight: "आज रात क्या करें", demonote: "डेमो: अलर्ट कुछ सत्यापित टेस्ट नंबरों पर जाते हैं (Twilio ट्रायल)। किसानों के अपने नंबर जोड़ना और ऑपरेटर साइन-इन आगे का काम है।",
+    tonight: "आज रात क्या करें", why: "यह योजना क्यों", whyNote: "जोखिम = फसल की कीमत × अवस्था का भार × ठंड का असर। भार हमारे अनुमान हैं।",
+    colField: "खेत", colRisk: "जोखिम (₹)", colHrs: "घंटे", colStatus: "स्थिति", protectS: "बचाएं", skipS: "घंटे कम",
+    chart: "आज रात का तापमान", chartNote: "लाल पट्टियाँ 4°C अलर्ट स्तर या उससे कम हैं (हमारा अनुमान)।",
+    wa: "WhatsApp पर भेजें", savedAt: (w, o) => (o ? "इंटरनेट नहीं है। " : "") + "सहेजी हुई योजना (" + w + ")। नई योजना के लिए इंटरनेट के साथ 'आज रात की योजना' दबाएं।",
+    coldline: (f, t, l, a) => "ठंडे घंटे (4°C या कम): " + f + " से " + t + " तक। सबसे कम " + l + "°C, " + a + " बजे।", demonote: "डेमो: अलर्ट कुछ सत्यापित टेस्ट नंबरों पर जाते हैं (Twilio ट्रायल)। किसानों के अपने नंबर जोड़ना और ऑपरेटर साइन-इन आगे का काम है।",
     tonightItems: ["ऊपर दिए क्रम में खेत बचाएं।", "शाम को हल्की और बार-बार सिंचाई या फव्वारा दें (IMD की सलाह)।", "छिड़काव और सही मात्रा के लिए अपने कृषि अधिकारी या KVK से पूछें।"],
     first: "सबसे पहले बचाएं:", noHours: "इनके लिए घंटे कम हैं:", none: "कोई नहीं", noAlert: "आज रात ठंड का अलर्ट नहीं है।",
     src: {"saved replay": "पिछली रात का पुनः प्रदर्शन", "live forecast": "लाइव पूर्वानुमान"}, low: "सबसे कम तापमान", planning: "योजना बन रही है…",
@@ -255,8 +269,65 @@ function renderTonight() {
   $("tonight").style.display = last && last.alert ? "block" : "none";
 }
 
+function renderWhy() {
+  const card = $("why");
+  if (!last || !last.alert || !last.details) { card.style.display = "none"; return; }
+  card.style.display = "block";
+  $("coldline").textContent = last.cold_from ? t("coldline")(last.cold_from, last.cold_to, last.lowest, last.lowest_at) : "";
+  const tb = $("whytable"); tb.textContent = "";
+  const head = document.createElement("tr");
+  ["colField", "colRisk", "colHrs", "colStatus"].forEach(k => { const th = document.createElement("th"); th.textContent = t(k); head.appendChild(th); });
+  tb.appendChild(head);
+  last.details.slice().sort((a, b) => (b.protected - a.protected) || a.name.localeCompare(b.name)).forEach(d => {
+    const tr = document.createElement("tr"); tr.className = d.protected ? "prot" : "skip";
+    const c = CROPS[d.crop] || [d.crop, d.crop];
+    [d.name + " · " + (lang === "hi" ? c[1] : c[0]), Number(d.risk).toLocaleString("en-IN"), d.hours, d.protected ? t("protectS") : t("skipS")]
+      .forEach(x => { const td = document.createElement("td"); td.textContent = x; tr.appendChild(td); });
+    tb.appendChild(tr);
+  });
+}
+
+function renderChart() {
+  const card = $("chartcard"), box = $("chartbox");
+  box.textContent = "";
+  if (!last || last.err || !Array.isArray(last.temps) || !last.temps.length) { card.style.display = "none"; return; }
+  card.style.display = "block";
+  const NS = "http://www.w3.org/2000/svg", W = 320, H = 170, PL = 30, PR = 8, PT = 12, PB = 26;
+  const temps = last.temps, lim = last.alert_temp;
+  const vals = temps.map(x => x[1]);
+  const lo = Math.floor(Math.min(Math.min.apply(null, vals), lim) - 1);
+  const hi = Math.ceil(Math.max(Math.max.apply(null, vals), lim) + 1);
+  const y = v => PT + (H - PT - PB) * (hi - v) / (hi - lo);
+  const bw = (W - PL - PR) / temps.length;
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  svg.setAttribute("width", "100%");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", t("chart"));
+  const mk = (tag, attrs, text) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e);
+  };
+  mk("line", {x1: PL, y1: y(lo), x2: W - PR, y2: y(lo), stroke: "#c5d3da"});
+  mk("text", {x: PL - 4, y: y(lo) + 3, "text-anchor": "end", "font-size": 9, fill: "#4d6672"}, lo + "°");
+  mk("text", {x: PL - 4, y: y(hi) + 3, "text-anchor": "end", "font-size": 9, fill: "#4d6672"}, hi + "°");
+  temps.forEach((p, i) => {
+    const x = PL + i * bw + bw * 0.15, w = bw * 0.7, top = y(p[1]);
+    mk("rect", {x: x, y: top, width: w, height: Math.max(1, y(lo) - top), rx: 2, fill: p[1] <= lim ? "#b3402a" : "#7fa3b5"});
+    mk("text", {x: x + w / 2, y: top - 2, "text-anchor": "middle", "font-size": 8, fill: "#14323f"}, String(p[1]));
+    if (i % 2 === 0) mk("text", {x: x + w / 2, y: H - 10, "text-anchor": "middle", "font-size": 9, fill: "#4d6672"}, p[0].slice(0, 2));
+  });
+  mk("line", {x1: PL, y1: y(lim), x2: W - PR, y2: y(lim), stroke: "#e3a400", "stroke-width": 1.5, "stroke-dasharray": "4 3"});
+  mk("text", {x: W - PR, y: y(lim) - 3, "text-anchor": "end", "font-size": 9, fill: "#8a6400"}, lim + "°C");
+  box.appendChild(svg);
+}
+
 function showResult() {
   renderTonight();
+  renderWhy();
+  renderChart();
   const el = $("result");
   if (!last) { el.className = "result"; return; }
   if (last.err) { el.className = "result err"; el.textContent = last.err; return; }
@@ -274,6 +345,11 @@ function showResult() {
   const info = document.createElement("div"); info.className = "note";
   info.textContent = (t("src")[last.source] || last.source) + " · " + t("low") + ": " + last.lowest + "°C";
   el.appendChild(b); if (p.textContent) el.appendChild(p); el.appendChild(info);
+  if (fromSaved) {
+    const n = document.createElement("div"); n.className = "note";
+    n.textContent = t("savedAt")(new Date(fromSaved).toLocaleString(lang === "hi" ? "hi-IN" : "en-IN"), offlineNow);
+    el.appendChild(n);
+  }
 }
 
 function applyLang() {
@@ -281,6 +357,20 @@ function applyLang() {
   document.querySelectorAll("[data-i]").forEach(e => e.textContent = t(e.dataset.i));
   $("l-en").className = lang === "en" ? "on" : ""; $("l-hi").className = lang === "hi" ? "on" : "";
   renderFields(); renderCheck(); renderAbout(); showResult();
+}
+
+function setMsg(m) {
+  lastMsg = m || "";
+  $("sms").textContent = lastMsg || "—";
+  $("wa").style.display = lastMsg ? "block" : "none";
+}
+function saveLast(r) { try { localStorage.setItem("ff_last", JSON.stringify({t: Date.now(), r: r})); } catch (e) {} }
+function loadLast() {
+  try {
+    const v = JSON.parse(localStorage.getItem("ff_last") || "null");
+    if (v && typeof v.t === "number" && v.r && typeof v.r.alert === "boolean" && Array.isArray(v.r.protect) && Array.isArray(v.r.skipped)) return v;
+  } catch (e) {}
+  return null;
 }
 
 async function post(body) {
@@ -301,6 +391,7 @@ $("m-replay").onclick = () => { mode = "replay"; $("m-replay").className = "on";
 $("m-live").onclick = () => { mode = "live"; $("m-live").className = "on"; $("m-replay").className = ""; };
 $("add").onclick = () => { if (fields.length < 10) { fields.push({crop: "Mustard", stage: "vegetative", value: 50000, hours: 3}); renderFields(); } };
 $("cropq").onchange = showCheck;
+$("wa").onclick = () => { if (lastMsg) window.open("https://wa.me/?text=" + encodeURIComponent(lastMsg + "\n— FrostFirst"), "_blank", "noopener"); };
 $("opbtn").onclick = () => { const w = $("opwrap"); w.style.display = w.style.display === "none" ? "block" : "none"; };
 
 $("save").onclick = async () => {
@@ -319,8 +410,12 @@ $("plan").onclick = async () => {
   try {
     const r = await post(p);
     if (r.error) { last = {err: r.error.indexOf("live") >= 0 ? t("liveFail") : t("bad")}; }
-    else { last = r; $("sms").textContent = r.message || "—"; }
-  } catch (e) { last = {err: t("net")}; }
+    else { last = r; fromSaved = null; offlineNow = false; setMsg(r.message); saveLast(r); }
+  } catch (e) {
+    const sv = loadLast();
+    if (sv) { last = sv.r; fromSaved = sv.t; offlineNow = true; setMsg(sv.r.message); }
+    else { last = {err: t("net")}; }
+  }
   showResult();
 };
 
@@ -335,6 +430,8 @@ $("send").onclick = async () => {
   } catch (e) { $("sendout").textContent = t("net"); }
 };
 
+const sv0 = loadLast();
+if (sv0) { last = sv0.r; fromSaved = sv0.t; setMsg(sv0.r.message); }
 applyLang();
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(() => {}); }
 </script>
